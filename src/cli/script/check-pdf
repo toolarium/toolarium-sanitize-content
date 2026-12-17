@@ -37,8 +37,8 @@ while [ -h "$CHECK_PDF_SCRIPT" ]; do
 	esac
 done
 
-# project home: the parent of the bin directory
-CHECK_PDF_HOME=$(cd "$(dirname "$CHECK_PDF_SCRIPT")/.." && pwd)
+# project home: three levels above the script directory (src/cli/script)
+CHECK_PDF_HOME=$(cd "$(dirname "$CHECK_PDF_SCRIPT")/../../.." && pwd)
 
 # find the command line jar
 CHECK_PDF_JAR=""

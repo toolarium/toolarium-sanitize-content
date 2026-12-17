@@ -18,6 +18,10 @@ coverage/
 # Ignore build output directory
 build/
 build-eclipse/
+
+# Ignore Eclipse output directory (cleaned by the build)
+bin/
+
 .next
 .nuxt
 

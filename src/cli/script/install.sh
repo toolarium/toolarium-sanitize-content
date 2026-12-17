@@ -20,7 +20,7 @@
 # check-pdf in ~/.local/bin.
 #
 # Usage: install.sh [version]
-#        curl -fsSL https://raw.githubusercontent.com/toolarium/toolarium-sanitize-content/master/bin/install.sh | bash
+#        curl -fsSL https://raw.githubusercontent.com/toolarium/toolarium-sanitize-content/master/src/cli/script/install.sh | bash
 #        curl -fsSL .../install.sh | bash -s -- 1.1.0
 #
 # Environment:

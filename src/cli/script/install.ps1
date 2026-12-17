@@ -19,7 +19,7 @@
 # is added to the user PATH.
 #
 # Usage: powershell -ExecutionPolicy Bypass -File install.ps1
-#        irm https://raw.githubusercontent.com/toolarium/toolarium-sanitize-content/master/bin/install.ps1 | iex
+#        irm https://raw.githubusercontent.com/toolarium/toolarium-sanitize-content/master/src/cli/script/install.ps1 | iex
 #
 # Environment:
 #   TOOLARIUM_SANITIZE_CONTENT_VERSION  version to install (default: 1.1.0)

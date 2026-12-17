@@ -65,13 +65,13 @@ with the JAR) matches. Java 21 or later is required.
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/toolarium/toolarium-sanitize-content/master/bin/install.ps1 | iex
+irm https://raw.githubusercontent.com/toolarium/toolarium-sanitize-content/master/src/cli/script/install.ps1 | iex
 ```
 
 Linux and macOS:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/toolarium/toolarium-sanitize-content/master/bin/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/toolarium/toolarium-sanitize-content/master/src/cli/script/install.sh | bash
 ```
 
 Then check files with:
@@ -115,19 +115,19 @@ The tool logs into `logs/toolarium-sanitize-content.log`.
 
 Exit codes: `0` all files clean, `1` executable content found, `2` error or unsupported file.
 
-The scripts in `bin` start the tool from the project's `build/libs`: `bin/check-pdf.cmd` on Windows and
-`bin/check-pdf` on Linux and macOS. Call them with files or directories; on Windows you can also drag and drop
+The scripts in `src/cli/script` start the tool from the project's `build/libs`: `src/cli/script/check-pdf.cmd` on Windows and
+`src/cli/script/check-pdf` on Linux and macOS. Call them with files or directories; on Windows you can also drag and drop
 PDF files (e.g. mail attachments) onto `check-pdf.cmd` in the Explorer. They find Java in the same way as the
 installed command (`CHECK_PDF_JAVA`, `cb --setenv`, `PATH`, `JAVA_HOME`).
 
 ```bat
-bin\check-pdf.cmd C:\Users\me\Downloads\invoice.pdf
-bin\check-pdf.cmd -o C:\clean C:\Users\me\Downloads
+src\cli\script\check-pdf.cmd C:\Users\me\Downloads\invoice.pdf
+src\cli\script\check-pdf.cmd -o C:\clean C:\Users\me\Downloads
 ```
 
 ```bash
-bin/check-pdf ~/Downloads/invoice.pdf
-bin/check-pdf -o /tmp/clean ~/Downloads
+src/cli/script/check-pdf ~/Downloads/invoice.pdf
+src/cli/script/check-pdf -o /tmp/clean ~/Downloads
 ```
 
 The tool removes active content; it is not a virus scanner and does not detect exploits of PDF reader bugs or phishing links.

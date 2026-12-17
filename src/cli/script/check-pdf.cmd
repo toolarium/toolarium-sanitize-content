@@ -30,8 +30,8 @@
 
 SETLOCAL DisableDelayedExpansion
 
-:: project home: the parent of the bin directory
-FOR %%H IN ("%~dp0..") DO SET "CHECK_PDF_HOME=%%~fH"
+:: project home: three levels above the script directory (src\cli\script)
+FOR %%H IN ("%~dp0..\..\..") DO SET "CHECK_PDF_HOME=%%~fH"
 
 :: find the command line jar
 SET "CHECK_PDF_JAR="
