@@ -9,9 +9,11 @@ import com.github.toolarium.sanitize.content.impl.ISanitizeContentThreatRegistry
 import com.github.toolarium.sanitize.content.impl.bleach.impl.pdf.PDFContentUtil;
 import com.github.toolarium.sanitize.content.impl.bleach.impl.pdf.PDFSanitizeSections;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSBoolean;
@@ -56,19 +58,21 @@ public class PDFObjectBleacher {
         }
 
         LOG.debug("Checking all objects...");
+        Set<COSBase> visited = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (COSObject object : objects) {
-            crawl(object);
+            crawl(object, visited);
         }
     }
 
 
     /**
-     * Crawl all opbjects
+     * Crawl all objects
      *
      * @param base the base
+     * @param visited the set of already visited objects
      */
-    protected void crawl(COSBase base) {
-        if (base == null) {
+    protected void crawl(COSBase base, Set<COSBase> visited) {
+        if (base == null || !visited.add(base)) {
             return;
         }
 
@@ -106,12 +110,12 @@ public class PDFObjectBleacher {
                     continue;
                 }
 
-                crawl(entry.getValue());
+                crawl(entry.getValue(), visited);
             }
         } else if (base instanceof COSArray) {
             COSArray ar = (COSArray) base;
             for (COSBase item : ar) {
-                crawl(item);
+                crawl(item, visited);
             }
         } else {
             LOG.warn("Unknown COS type: {}", base);

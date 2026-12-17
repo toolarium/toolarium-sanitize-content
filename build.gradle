@@ -7,6 +7,23 @@ apply from: "https://raw.githubusercontent.com/toolarium/common-gradle-build/mas
 
 
 /****************************************************************************************
+ * CLI source set: contains ToolariumSanitizeContent and its picocli dependency.
+ * It compiles on top of the main output so it can reference the library classes,
+ * but picocli is NOT added to the main configuration and therefore does NOT appear
+ * in the published library POM.
+ ****************************************************************************************/
+sourceSets {
+    cli {
+        java {
+            srcDirs = ["src/cli/java"]
+        }
+        compileClasspath += sourceSets.main.output + configurations.compileClasspath
+        runtimeClasspath += sourceSets.main.output + configurations.runtimeClasspath
+    }
+}
+
+
+/****************************************************************************************
  * Define project dependencies
  ****************************************************************************************/
 dependencies {
@@ -17,4 +34,35 @@ dependencies {
     // logging
     implementation "org.slf4j:slf4j-api:${commonGradleSlf4jApiVersion}"
     testRuntimeOnly "ch.qos.logback:logback-classic:${commonGradleLogbackVersion}"
+
+    // command-line argument parsing and logging (cli source set only; not part of the library's public API)
+    cliImplementation "info.picocli:picocli:4.7.6"
+    cliImplementation "org.fusesource.jansi:jansi:2.4.1" // colors in the Windows consoles
+    cliRuntimeOnly "ch.qos.logback:logback-classic:${commonGradleLogbackVersion}"
 }
+
+
+/****************************************************************************************
+ * Fat executable JAR (classifier: cli).
+ * Bundles all runtime dependencies together with the library and the CLI entry point
+ * so the tool can be launched with: java -jar toolarium-sanitize-content-X.Y.Z-cli.jar FILE|DIR...
+ ****************************************************************************************/
+tasks.register("cliJar", Jar) {
+    group = "build"
+    description = "Assembles the fat executable JAR with all runtime dependencies bundled."
+    archiveClassifier.set("cli")
+    manifest {
+        attributes "Main-Class": "com.github.toolarium.sanitize.content.ToolariumSanitizeContent"
+    }
+    from sourceSets.main.output
+    from sourceSets.cli.output
+    from sourceSets.cli.runtimeClasspath.filter { it.isFile() }.collect { zipTree(it) }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+assemble.dependsOn cliJar
+
+
+// checkstyleCli is auto-created by the Checkstyle plugin when the cli source set is defined.
+// Wire it into the build so it runs alongside checkstyleMain.
+check.dependsOn tasks.named("checkstyleCli")

@@ -47,6 +47,7 @@ public class PDFSanitizeContentBleacher extends AbstractSanitizeContentBleacher 
     private static final Logger LOG = LoggerFactory.getLogger(PDFSanitizeContentBleacher.class);
     private static final MemoryUsageSetting MEMORY_USAGE_SETTING = MemoryUsageSetting.setupMixed(1024 * 100);
     private static final byte[] PDF_MAGIC = new byte[]{37, 80, 68, 70};
+    private int embeddedDepth;
 
 
     /**
@@ -67,33 +68,34 @@ public class PDFSanitizeContentBleacher extends AbstractSanitizeContentBleacher 
 
         setName(name);
         try (RandomAccessRead source = new RandomAccessBufferedFileInputStream(inputStream)) {
-            PDFDocumentBleacher documentBleacher = new PDFDocumentBleacher(this);
-            final PDDocument doc = getDocument(source, credentialAccess);
-            final PDDocumentCatalog docCatalog = doc.getDocumentCatalog();
-            if (docCatalog != null) {
-                PDDocumentNameDictionary names = docCatalog.getNames();
-                if (names != null) {
-                    new PDFEmbeddedFileBleacher(this, doc).sanitize(names.getEmbeddedFiles());
-                    if (names.getJavaScript() != null) {
-                        registerThreat(PDFSanitizeSections.NAMES_JAVASCRIPT_ACTION, "Action", null);
-                        names.setJavascript(null);
+            try (PDDocument doc = getDocument(source, credentialAccess)) {
+                PDFEmbeddedFileBleacher embeddedFileBleacher = new PDFEmbeddedFileBleacher(this, doc, embeddedDepth + 1);
+                PDFDocumentBleacher documentBleacher = new PDFDocumentBleacher(this, embeddedFileBleacher);
+                final PDDocumentCatalog docCatalog = doc.getDocumentCatalog();
+                if (docCatalog != null) {
+                    PDDocumentNameDictionary names = docCatalog.getNames();
+                    if (names != null) {
+                        embeddedFileBleacher.sanitize(names.getEmbeddedFiles());
+                        if (names.getJavaScript() != null) {
+                            registerThreat(PDFSanitizeSections.NAMES_JAVASCRIPT_ACTION, "Action", null);
+                            names.setJavascript(null);
+                        }
                     }
+
+                    documentBleacher.sanitize(docCatalog);
                 }
 
-                documentBleacher.sanitize(docCatalog);
+                // bleach the document
+                documentBleacher.sanitize(doc.getDocumentCatalog().getDocumentOutline());
+
+                // bleach the additional object
+                PDFObjectBleacher objectBleacher = new PDFObjectBleacher(this);
+                objectBleacher.sanitizeObjects(doc.getDocument().getObjects());
+
+                if (!doc.getDocument().isClosed()) {
+                    doc.save(outputStream);
+                }
             }
-
-            // bleach the document
-            documentBleacher.sanitize(doc.getDocumentCatalog().getDocumentOutline());
-
-            // bleach the additional object
-            PDFObjectBleacher objectBleacher = new PDFObjectBleacher(this);
-            objectBleacher.sanitizeObjects(doc.getDocument().getObjects());
-
-            if (!doc.getDocument().isClosed()) {
-                doc.save(outputStream);
-            }
-            doc.close();
         } catch (IOException e) {
             throw new SanitizeContentException(e);
         }
@@ -103,6 +105,16 @@ public class PDFSanitizeContentBleacher extends AbstractSanitizeContentBleacher 
         result.setModifiedContent(getThreatInformationList() != null && !getThreatInformationList().isEmpty());
         result.setThreadInformationList(getThreatInformationList());
         return result;
+    }
+
+
+    /**
+     * Set the embedded depth
+     *
+     * @param embeddedDepth the embedded depth
+     */
+    public void setEmbeddedDepth(int embeddedDepth) {
+        this.embeddedDepth = embeddedDepth;
     }
 
 
@@ -156,7 +168,8 @@ public class PDFSanitizeContentBleacher extends AbstractSanitizeContentBleacher 
             doc.protect(new StandardProtectionPolicy("", "", doc.getCurrentAccessPermission()));
             return doc;
         } finally {
-            source.rewind((int) source.getPosition());
+            // back to the start: seek takes a long, a rewind by an int position would overflow for files larger than 2 GB
+            source.seek(0);
         }
     }
 }

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+   logback.xml: logging of the command-line tool. It logs into a file only, the console shows the check results.
+
+   Copyright by toolarium, all rights reserved.
+-->
+<configuration>
+  <!-- keep logback's own messages away from the console, e.g. if the log file cannot be written -->
+  <statusListener class="ch.qos.logback.core.status.NopStatusListener"/>
+
+  <!-- The sifting appender creates the file appender with the first message: no empty log file, e.g. for the option help.
+       Set the system property toolarium.sanitize.content.log to use another file (check-pdf.cmd logs next to the script). -->
+  <appender name="FILE" class="ch.qos.logback.classic.sift.SiftingAppender">
+    <discriminator>
+      <key>logName</key>
+      <defaultValue>cli</defaultValue>
+    </discriminator>
+    <sift>
+      <appender name="FILE-${logName}" class="ch.qos.logback.core.FileAppender">
+        <file>${toolarium.sanitize.content.log:-logs/toolarium-sanitize-content.log}</file>
+        <append>true</append>
+        <encoder>
+          <charset>UTF-8</charset>
+          <!-- messages can contain text of the checked files (e.g. names of embedded files): control characters (line breaks,
+               ANSI escape sequences) and characters which change the text direction are replaced by ?, so a file can not fake log lines -->
+          <pattern>%d{ISO8601} - %-5level - %-16thread - %logger{0} | %replace(%msg){'[\p{Cntrl}\x{200E}\x{200F}\x{061C}\x{202A}-\x{202E}\x{2066}-\x{2069}]', '?'}%n</pattern>
+        </encoder>
+      </appender>
+    </sift>
+  </appender>
+
+  <logger name="com.github.toolarium.sanitize.content" level="INFO"/>
+
+  <root level="WARN">
+    <appender-ref ref="FILE"/>
+  </root>
+</configuration>

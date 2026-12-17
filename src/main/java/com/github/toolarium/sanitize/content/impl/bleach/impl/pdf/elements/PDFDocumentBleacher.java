@@ -10,15 +10,19 @@ import com.github.toolarium.sanitize.content.impl.bleach.impl.pdf.PDFContentUtil
 import com.github.toolarium.sanitize.content.impl.bleach.impl.pdf.PDFSanitizeSections;
 import java.io.IOException;
 import java.util.Iterator;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageTree;
 import org.apache.pdfbox.pdmodel.common.PDDestinationOrAction;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDFileSpecification;
 import org.apache.pdfbox.pdmodel.interactive.action.PDAnnotationAdditionalActions;
 import org.apache.pdfbox.pdmodel.interactive.action.PDDocumentCatalogAdditionalActions;
 import org.apache.pdfbox.pdmodel.interactive.action.PDFormFieldAdditionalActions;
 import org.apache.pdfbox.pdmodel.interactive.action.PDPageAdditionalActions;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline;
@@ -36,7 +40,9 @@ import org.slf4j.LoggerFactory;
  */
 public class PDFDocumentBleacher {
     private static final Logger LOG = LoggerFactory.getLogger(PDFDocumentBleacher.class);
+    private static final COSName FILE_SPECIFICATION = COSName.getPDFName("FS");
     private ISanitizeContentThreatRegistry threatRegistry;
+    private PDFEmbeddedFileBleacher embeddedFileBleacher;
 
 
     /**
@@ -45,7 +51,19 @@ public class PDFDocumentBleacher {
      * @param threatRegistry the thread registry
      */
     public PDFDocumentBleacher(ISanitizeContentThreatRegistry threatRegistry) {
+        this(threatRegistry, null);
+    }
+
+
+    /**
+     * Constructor for PDFDocumentBleacher
+     *
+     * @param threatRegistry the thread registry
+     * @param embeddedFileBleacher the bleacher of the files attached by file attachment annotations, or null to remove these files
+     */
+    public PDFDocumentBleacher(ISanitizeContentThreatRegistry threatRegistry, PDFEmbeddedFileBleacher embeddedFileBleacher) {
         this.threatRegistry = threatRegistry;
+        this.embeddedFileBleacher = embeddedFileBleacher;
     }
 
 
@@ -103,7 +121,10 @@ public class PDFDocumentBleacher {
 
             docCatalog.setOpenAction(null);
         } catch (IOException e) {
-            // NOP
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("Could not read open action: " + e.getMessage(), e);
+            }
+            LOG.warn("Could not read open action: " + e.getMessage());
         }
     }
 
@@ -165,7 +186,10 @@ public class PDFDocumentBleacher {
                     sanitizeAnnotation(annotation);
                 }
             } catch (IOException e) {
-                // NOP
+                if (LOG.isDebugEnabled()) {
+                    LOG.debug("Could not read annotations: " + e.getMessage(), e);
+                }
+                LOG.warn("Could not read annotations: " + e.getMessage());
             }
         }
     }
@@ -281,6 +305,46 @@ public class PDFDocumentBleacher {
 
             sanitizeAnnotationActions(annotationWidget.getActions());
         }
+
+        if (annotation instanceof PDAnnotationFileAttachment) {
+            sanitizeFileAttachment((PDAnnotationFileAttachment) annotation);
+        }
+    }
+
+
+    /**
+     * Sanitize a file attachment annotation: an embedded file is sanitized like the embedded files of the document,
+     * a reference to an external file is removed.
+     *
+     * @param fileAttachment the file attachment annotation
+     */
+    protected void sanitizeFileAttachment(PDAnnotationFileAttachment fileAttachment) {
+        PDFileSpecification fileSpec;
+        try {
+            fileSpec = fileAttachment.getFile();
+        } catch (IOException | RuntimeException e) {
+            String message = "Could not read the file of a file attachment annotation, file removed: " + e.getMessage();
+            if (LOG.isDebugEnabled()) {
+                LOG.debug(message, e);
+            }
+            LOG.warn(message);
+            threatRegistry.registerThreat(PDFSanitizeSections.EMBEDDED_FILE, "File attachment annotation removed, the file could not be read", null);
+            fileAttachment.getCOSObject().removeItem(FILE_SPECIFICATION);
+            return;
+        }
+
+        if (fileSpec == null) {
+            return;
+        }
+
+        if (fileSpec instanceof PDComplexFileSpecification && embeddedFileBleacher != null) {
+            LOG.debug("Checking file attachment annotation");
+            embeddedFileBleacher.sanitizeEmbeddedFile((PDComplexFileSpecification) fileSpec);
+            return;
+        }
+
+        threatRegistry.registerThreat(PDFSanitizeSections.EMBEDDED_FILE, "File attachment annotation removed: " + fileSpec.getFile(), null);
+        fileAttachment.getCOSObject().removeItem(FILE_SPECIFICATION);
     }
 
 

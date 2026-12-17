@@ -29,7 +29,7 @@ public final class StreamUtils {
      *
      * @author Patrick Meier
      */
-    private static class HOLDER {
+    private static final class HOLDER {
         static final StreamUtils INSTANCE = new StreamUtils();
     }
 
@@ -76,18 +76,25 @@ public final class StreamUtils {
         int length;
         try {
             length = stream.read(contentMagic);
-
-            if (stream instanceof CloseShieldInputStream) {
-                CloseShieldInputStream pin1 = (CloseShieldInputStream) stream;
-                pin1.unread(contentMagic, 0, length);
-            } else if (stream instanceof PushbackInputStream) {
-                PushbackInputStream pin = (PushbackInputStream) stream;
-                pin.unread(contentMagic, 0, length);
+            if (length > 0) {
+                if (stream instanceof CloseShieldInputStream) {
+                    CloseShieldInputStream pin1 = (CloseShieldInputStream) stream;
+                    pin1.unread(contentMagic, 0, length);
+                } else if (stream instanceof PushbackInputStream) {
+                    PushbackInputStream pin = (PushbackInputStream) stream;
+                    pin.unread(contentMagic, 0, length);
+                } else {
+                    stream.reset();
+                }
             } else {
                 stream.reset();
             }
         } catch (IOException e) {
-            LOG.info("Could not verify the content header of [" + name + "]:" + e.getMessage(), e);
+            String message = "Could not verify the content header of [" + name + "]: " + e.getMessage();
+            if (LOG.isDebugEnabled()) {
+                LOG.debug(message, e);
+            }
+            LOG.warn(message);
             return false;
         }
 
@@ -103,7 +110,7 @@ public final class StreamUtils {
      * @throws IOException In case of an I/O error
      */
     public void copy(InputStream is, OutputStream os) throws IOException {
-        byte[] buffer = new byte[10024];
+        byte[] buffer = new byte[10240];
         int len;
         while ((len = is.read(buffer)) != -1) {
             os.write(buffer, 0, len);
@@ -120,9 +127,9 @@ public final class StreamUtils {
      * @throws IOException In case of an I/O error
      */
     public File save(InputStream is, File file) throws IOException {
-        FileOutputStream fos = new FileOutputStream(file);
-        copy(is, fos);
-        fos.close();
+        try (FileOutputStream fos = new FileOutputStream(file)) {
+            copy(is, fos);
+        }
         return file;
     }
 }

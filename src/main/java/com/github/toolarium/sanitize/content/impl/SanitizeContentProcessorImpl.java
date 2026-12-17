@@ -26,21 +26,32 @@ import org.slf4j.LoggerFactory;
 
 
 /**
- * Implements the {@link ISanitizeContentProcessor}.
+ * Implements the {@link ISanitizeContentProcessor}. The processor is thread-safe: the bleachers hold the state of one
+ * sanitizing and are therefore created for each call.
  *
  * @author Patrick Meier
  */
 public class SanitizeContentProcessorImpl implements ISanitizeContentProcessor {
     private static final Logger LOG = LoggerFactory.getLogger(SanitizeContentProcessorImpl.class);
-    private List<ISanitizeContentBleacher> contentBleachSupportList;
 
 
     /**
      * Constructor for SanitizeContentProcessorImpl
      */
     public SanitizeContentProcessorImpl() {
-        contentBleachSupportList = new ArrayList<ISanitizeContentBleacher>();
+        // NOP
+    }
+
+
+    /**
+     * Creates the content bleachers: new instances for each call, a bleacher is not thread-safe.
+     *
+     * @return the content bleachers
+     */
+    protected List<ISanitizeContentBleacher> createContentBleachers() {
+        List<ISanitizeContentBleacher> contentBleachSupportList = new ArrayList<ISanitizeContentBleacher>();
         contentBleachSupportList.add(new PDFSanitizeContentBleacher());
+        return contentBleachSupportList;
     }
 
 
@@ -49,7 +60,7 @@ public class SanitizeContentProcessorImpl implements ISanitizeContentProcessor {
      */
     @Override
     public boolean supportContent(String name, InputStream inputStream) throws SanitizeContentException {
-        for (ISanitizeContentBleacher contentBleacher : contentBleachSupportList) {
+        for (ISanitizeContentBleacher contentBleacher : createContentBleachers()) {
             if (contentBleacher.supportContent(name, inputStream)) {
                 return true;
             }
@@ -69,7 +80,7 @@ public class SanitizeContentProcessorImpl implements ISanitizeContentProcessor {
         CloseShieldInputStream is = new CloseShieldInputStream(inputStream);
         SanitizeContentResult result = new SanitizeContentResult();
 
-        for (ISanitizeContentBleacher contentBleacher : contentBleachSupportList) {
+        for (ISanitizeContentBleacher contentBleacher : createContentBleachers()) {
             if (os != null && is == null) {
                 // check if "is" is null to prevent useless object creation
                 ByteArrayInputStream bais = new ByteArrayInputStream(os.toByteArray());

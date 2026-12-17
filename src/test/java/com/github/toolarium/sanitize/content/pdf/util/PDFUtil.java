@@ -28,7 +28,7 @@ public final class PDFUtil {
      *
      * @author Patrick Meier
      */
-    private static class HOLDER {
+    private static final class HOLDER {
         static final PDFUtil INSTANCE = new PDFUtil();
     }
 

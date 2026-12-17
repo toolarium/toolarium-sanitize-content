@@ -20,7 +20,7 @@ public final class SanitizeContentFactory {
      *
      * @author Patrick Meier
      */
-    private static class HOLDER {
+    private static final class HOLDER {
         static final SanitizeContentFactory INSTANCE = new SanitizeContentFactory();
     }
 

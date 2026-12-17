@@ -43,7 +43,7 @@ public final class PDFSanitizeTestUtil {
      *
      * @author Patrick Meier
      */
-    private static class HOLDER {
+    private static final class HOLDER {
         static final PDFSanitizeTestUtil INSTANCE = new PDFSanitizeTestUtil();
     }
 

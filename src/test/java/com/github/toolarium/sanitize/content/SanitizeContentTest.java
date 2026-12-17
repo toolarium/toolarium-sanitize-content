@@ -22,7 +22,15 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.HashSet;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 
@@ -263,5 +271,73 @@ public class SanitizeContentTest {
         assertEquals("DOCUMENT_CATALOG_ACTION", result.getThreadInformationList().get(0).getSection());
         assertEquals("OpenAction", result.getThreadInformationList().get(0).getDescription());
         assertEquals("", result.getThreadInformationList().get(0).getActionCode());
+    }
+
+
+    /**
+     * Test the PDF file usage
+     * @throws IOException In case of an I/O error
+     */
+    @Test
+    public void verifyPDFFileTest() throws IOException {
+        boolean relativePath = false;
+        String inputPath = "C:/Users/patrick/Desktop/pdf";
+        
+        for (String file : listFiles(Path.of(inputPath), relativePath)) {
+            String path = "";
+            if (relativePath) {
+                path = inputPath + "/";
+            }
+
+            SanitizeContentResult result = SanitizeContentFactory.getInstance().getSanitizeContentProcessor().sanitize(file, new FileInputStream(Paths.get(path + file).toFile()), OutputStream.nullOutputStream(), null);
+            assertNotNull(result);
+            
+            if (file.endsWith(".pdf")) {
+                assertEquals(PDFSanitizeContentBleacher.APPLICATION_PDF, result.getContentType());
+            }
+            
+            assertFalse(result.isModifiedContent());
+            assertNotNull(result.getThreadInformationList());
+            assertEquals(0, result.getThreadInformationList().size());
+        }
+    }
+    
+    
+    /**
+     * List files
+     *
+     * @param path the path
+     * @param relativePath true to use relative path
+     * @return the file list
+     * @throws IOException In case of an I/O error
+     */
+    private Set<String> listFiles(Path path, boolean relativePath) throws IOException {
+        Set<String> fileList = new HashSet<>();
+        final String parent = "" + path.toString().replace('\\', '/').replace("//", "/");
+
+        Files.walkFileTree(path, new SimpleFileVisitor<Path>() {
+            /**
+             * @see java.nio.file.SimpleFileVisitor#visitFile(java.lang.Object, java.nio.file.attribute.BasicFileAttributes)
+             */
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                if (!Files.isDirectory(file)) {
+                    String parentPath = "" + file.getParent().toString().replace('\\', '/');
+                    if (relativePath) {
+                        parentPath = parentPath.replace(parent, "");
+                    }
+                    if (!parentPath.isBlank()) {
+                        parentPath += "/";
+                    }
+                    if (parentPath.length() > 1 && parentPath.startsWith("/")) {
+                        parentPath = parentPath.substring(1, parentPath.length());
+                    }
+                    
+                    fileList.add(parentPath + file.getFileName().toString());
+                }
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        return fileList;
     }
 }

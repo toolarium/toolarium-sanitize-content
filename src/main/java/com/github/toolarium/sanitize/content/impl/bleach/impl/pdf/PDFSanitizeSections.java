@@ -19,5 +19,6 @@ public enum PDFSanitizeSections implements ISanitizeContentThreatRegistry.ISecti
     DOCUMENT_CATALOG_ACTION,
     DOCUMENT_OUTLINE_ITEM_ACTION,
     ANNOTATION_ACTION,
-    NAMES_JAVASCRIPT_ACTION;
+    NAMES_JAVASCRIPT_ACTION,
+    EMBEDDED_FILE;
 }

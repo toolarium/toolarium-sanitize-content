@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+
+#########################################################################
+#
+# check-pdf
+#
+# Copyright by toolarium, all rights reserved.
+#
+# This file is part of the toolarium-sanitize-content.
+#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+#########################################################################
+
+
+# Checks PDF files for executable content (JavaScript, actions, embedded
+# files) and writes a sanitized copy <name>-clean.pdf if something was found.
+#
+# Usage: check-pdf [-o <directory>] <file|directory> [...]
+#
+# Java: uses $CHECK_PDF_JAVA (path to java) if set, otherwise the
+#       environment of the common build (source cb --setenv) if cb is
+#       available, then java from the PATH and at last $JAVA_HOME. The
+#       jar needs the Java version the project was built with.
+#
+# Exit codes: 0 = clean, 1 = executable content found, 2 = error
+
+# resolve the script location (also if it is called by a symbolic link)
+CHECK_PDF_SCRIPT="$0"
+while [ -h "$CHECK_PDF_SCRIPT" ]; do
+	CHECK_PDF_LINK=$(ls -ld "$CHECK_PDF_SCRIPT" | sed 's/.*-> //')
+	case "$CHECK_PDF_LINK" in
+		/*) CHECK_PDF_SCRIPT="$CHECK_PDF_LINK" ;;
+		*)  CHECK_PDF_SCRIPT="$(dirname "$CHECK_PDF_SCRIPT")/$CHECK_PDF_LINK" ;;
+	esac
+done
+
+# project home: the parent of the bin directory
+CHECK_PDF_HOME=$(cd "$(dirname "$CHECK_PDF_SCRIPT")/.." && pwd)
+
+# find the command line jar
+CHECK_PDF_JAR=""
+for f in "$CHECK_PDF_HOME"/build/libs/toolarium-sanitize-content-*-cli.jar; do
+	[ -f "$f" ] && CHECK_PDF_JAR="$f"
+done
+if [ -z "$CHECK_PDF_JAR" ]; then
+	echo "The command line jar is missing, build it first with:"
+	echo "  cd \"$CHECK_PDF_HOME\" && ./gradlew cliJar"
+	exit 2
+fi
+
+# find java: $CHECK_PDF_JAVA if set, otherwise the environment of the common build (source cb --setenv) if cb is
+# available, then java from the PATH and at last $JAVA_HOME. cb is sourced in a subshell: an error in cb can't end
+# this script and its variables are not taken over, only the java it found.
+if [ -n "$CHECK_PDF_JAVA" ]; then
+	CHECK_PDF_JAVA_EXE="$CHECK_PDF_JAVA"
+else
+	CHECK_PDF_JAVA_EXE=""
+	CHECK_PDF_CB=$(command -v cb 2>/dev/null)
+	[ -n "$CHECK_PDF_CB" ] && CHECK_PDF_JAVA_EXE=$(. "$CHECK_PDF_CB" --setenv --silent >/dev/null 2>&1; command -v java 2>/dev/null)
+	[ -z "$CHECK_PDF_JAVA_EXE" ] && CHECK_PDF_JAVA_EXE=$(command -v java 2>/dev/null)
+	[ -z "$CHECK_PDF_JAVA_EXE" ] && [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ] && CHECK_PDF_JAVA_EXE="$JAVA_HOME/bin/java"
+	[ -z "$CHECK_PDF_JAVA_EXE" ] && CHECK_PDF_JAVA_EXE="java"
+fi
+
+exec "$CHECK_PDF_JAVA_EXE" "-Dtoolarium.sanitize.content.log=$CHECK_PDF_HOME/logs/toolarium-sanitize-content.log" -jar "$CHECK_PDF_JAR" "$@"
+
+
+#########################################################################
+# EOF
+#########################################################################

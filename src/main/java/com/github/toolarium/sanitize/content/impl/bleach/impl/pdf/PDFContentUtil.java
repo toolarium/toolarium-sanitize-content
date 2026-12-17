@@ -6,7 +6,12 @@
 package com.github.toolarium.sanitize.content.impl.bleach.impl.pdf;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.pdmodel.common.PDDestinationOrAction;
 import org.apache.pdfbox.pdmodel.common.filespecification.PDFileSpecification;
 import org.apache.pdfbox.pdmodel.interactive.action.PDAction;
@@ -36,10 +41,12 @@ public final class PDFContentUtil {
      *
      * @author Patrick Meier
      */
-    private static class HOLDER {
+    private static final class HOLDER {
         static final PDFContentUtil INSTANCE = new PDFContentUtil();
     }
-    
+
+    private static final COSName JAVASCRIPT = COSName.getPDFName("JS");
+    private static final int MAX_SCRIPT_LENGTH = 64 * 1024;
 
     /**
      * Constructor
@@ -301,7 +308,27 @@ public final class PDFContentUtil {
             return null;
         }
 
-        return action.getAction();
+        // the script can be a compressed stream: PDActionJavaScript.getAction() would decode it completely, read at most MAX_SCRIPT_LENGTH
+        COSBase script = action.getCOSObject().getDictionaryObject(JAVASCRIPT);
+        if (script instanceof COSString) {
+            return truncate(((COSString) script).getString());
+        }
+
+        if (script instanceof COSStream) {
+            try (InputStream is = ((COSStream) script).createInputStream()) {
+                byte[] buffer = new byte[MAX_SCRIPT_LENGTH + 1];
+                int length = 0;
+                int read;
+                while (length < buffer.length && (read = is.read(buffer, length, buffer.length - length)) != -1) {
+                    length += read;
+                }
+                return truncate(new String(buffer, 0, length, StandardCharsets.ISO_8859_1));
+            } catch (IOException e) {
+                return "" + action;
+            }
+        }
+
+        return null;
     }
 
 
@@ -385,5 +412,19 @@ public final class PDFContentUtil {
         }
 
         return "" + value;
+    }
+
+
+    /**
+     * Truncate a script to {@link #MAX_SCRIPT_LENGTH} characters.
+     *
+     * @param script the script
+     * @return the script or its start, marked as truncated
+     */
+    private String truncate(String script) {
+        if (script == null || script.length() <= MAX_SCRIPT_LENGTH) {
+            return script;
+        }
+        return script.substring(0, MAX_SCRIPT_LENGTH) + "... (truncated)";
     }
 }
